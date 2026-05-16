@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function isAdmin() { 
+      return isSignedIn() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'; 
+    }
+    function isVerified() { return request.auth.token.email_verified == true; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // --- Validation Helpers ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['admin', 'mentor', 'startup'] &&
+             data.uid == request.auth.uid; // Identity Integrity
+    }
+
+    function isValidStartup(data) {
+      return data.keys().hasAll(['name', 'ownerId']) &&
+             data.name is string && data.name.size() < 256 &&
+             data.ownerId == request.auth.uid; // Identity Integrity
+    }
+
+    function isValidMentor(data) {
+      return data.keys().hasAll(['userId']) &&
+             data.userId == request.auth.uid;
+    }
+
+    function isValidRelationship(data) {
+      return data.keys().hasAll(['type', 'nodes', 'status']) &&
+             data.type in ['mentorship', 'investment'] &&
+             data.nodes is list && data.nodes.size() >= 2 &&
+             data.status in ['active', 'concluded', 'paused'];
+    }
+
+    // --- Collection Rules ---
+
+    // Users: Public reading (limited), Self writing
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidUser(incoming());
+      allow update: if isSignedIn() && isOwner(userId) && isValidUser(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'avatarUrl', 'mbti', 'updatedAt']);
+    }
+
+    // Startups: Public reading, Owner writing
+    match /startups/{startupId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidStartup(incoming());
+      allow update: if (isAdmin() || (isSignedIn() && isOwner(existing().ownerId))) &&
+                    isValidStartup(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['description', 'industry', 'stage', 'businessPlan', 'pitchDeck', 'website', 'mvpStatus', 'healthScore']);
+    }
+
+    // Mentors: Public reading, Self writing
+    match /mentors/{mentorId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidMentor(incoming());
+      allow update: if isSignedIn() && isOwner(mentorId) && isValidMentor(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['expertise', 'experienceYears', 'mentoringStyle', 'capacity']);
+    }
+
+    // Relationships: Nodes can read/write
+    match /relationships/{relId} {
+      allow read: if isSignedIn() && (isAdmin() || request.auth.uid in existing().nodes);
+      allow create: if isAdmin(); // Only admins or automated agents (via admin) create relationships
+      allow update: if (isAdmin() || (isSignedIn() && request.auth.uid in existing().nodes)) &&
+                    isValidRelationship(incoming());
+    }
+
+    // Programmes: Public reading, Admin writing
+    match /programmes/{progId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Engagements: Participants read/write
+    match /engagements/{engId} {
+      allow read: if isSignedIn() && (isAdmin() || request.auth.uid == existing().actorId);
+      allow create: if isSignedIn() && incoming().actorId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+  }
+}

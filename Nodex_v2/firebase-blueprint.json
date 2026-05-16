@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Base user profile representing any actor in the ecosystem.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "mentor", "startup"] },
+        "mbti": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Startup": {
+      "title": "Startup",
+      "description": "Detailed startup profile and business data.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "industry": { "type": "string" },
+        "stage": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "businessPlan": { "type": "string" },
+        "pitchDeck": { "type": "string" },
+        "website": { "type": "string" },
+        "mvpStatus": { "type": "string" },
+        "healthScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerId"]
+    },
+    "Mentor": {
+      "title": "Mentor",
+      "description": "Mentor professional background and expertise.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "expertise": { "type": "array", "items": { "type": "string" } },
+        "experienceYears": { "type": "integer" },
+        "mentoringStyle": { "type": "string" },
+        "successRate": { "type": "number" },
+        "capacity": { "type": "integer" }
+      },
+      "required": ["userId"]
+    },
+    "Relationship": {
+      "title": "Relationship",
+      "description": "An evolving connection between nodes (e.g., mentor-startup).",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["mentorship", "investment"] },
+        "nodes": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["active", "concluded", "paused"] },
+        "healthScore": { "type": "number" },
+        "engagementLevel": { "type": "number" },
+        "history": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "nodes", "status"]
+    },
+    "Programme": {
+      "title": "Programme",
+      "description": "Innovation programme or cohort.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["upcoming", "ongoing", "completed"] }
+      },
+      "required": ["name", "status"]
+    },
+    "Engagement": {
+      "title": "Engagement",
+      "description": "Log of interactions between actors.",
+      "type": "object",
+      "properties": {
+        "relationshipId": { "type": "string" },
+        "actorId": { "type": "string" },
+        "type": { "type": "string" },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["relationshipId", "actorId", "type"]
+    }
+  },
+  "firestore": {
+    "users": { "schema": "User", "description": "Global user registry" },
+    "startups": { "schema": "Startup", "description": "Startup entities" },
+    "mentors": { "schema": "Mentor", "description": "Mentor entities" },
+    "relationships": { "schema": "Relationship", "description": "Graph of connections" },
+    "programmes": { "schema": "Programme", "description": "Ecosystem programmes" },
+    "engagements": { "schema": "Engagement", "description": "Activity logs" }
+  }
+}
